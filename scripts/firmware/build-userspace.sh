@@ -84,7 +84,9 @@ fetch() {
   fi
   rm -f "$out"
   log "fetch $(basename "$out")"
-  download "$url" -o "$out"
+  # Repli miroir (OpenWrt heberge musl/busybox/libnl/hostapd) si l'hote primaire est injoignable.
+  # Le SHA ci-dessous garantit des octets identiques quelle que soit la source.
+  download "$url" -o "$out" || download "https://sources.openwrt.org/$(basename "$out")" -o "$out"
   echo "$sha  $out" | sha256sum -c || {
     rm -f "$out"
     log "$(basename "$out") does not match its hash"
