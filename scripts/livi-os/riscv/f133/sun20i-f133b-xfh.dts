@@ -174,8 +174,10 @@
 };
 
 /*
- * CANDIDAT 1024x600 RGB888 parallele (mode DE). Interface physique NON prouvee : voir
- * RECHERCHE/kernel-rebuild/ANALYSE-MATERIEL.md. La chaine DSI d'origine (452x1280) est desactivee.
+ * CANDIDAT 1024x600 LVDS simple-link. Interface physique NON prouvee : le cable AWM 20624 et
+ * le flex 40 broches (04.FPC.070BI40E09) sont compatibles LVDS comme RGB. Alternative au candidat
+ * RGB (branche xfh-1024x600). La chaine DSI d'origine (452x1280) reste desactivee.
+ * data-mapping (vesa-24 / jeida-24 / jeida-18) NON prouve : voir panel-lvds ci-dessous.
  */
 &dphy {
 	status = "disabled";
@@ -185,14 +187,14 @@
 	status = "disabled";
 };
 
-/* Ajoute une sortie RGB a cote de l'endpoint DSI du TCON LCD0. */
+/* Ajoute une sortie LVDS a cote de l'endpoint DSI du TCON LCD0. */
 &tcon_lcd0_out {
 	#address-cells = <1>;
 	#size-cells = <0>;
 
-	tcon_lcd0_out_rgb: endpoint@0 {
+	tcon_lcd0_out_lvds: endpoint@0 {
 		reg = <0>;
-		remote-endpoint = <&panel_rgb_in>;
+		remote-endpoint = <&panel_lvds_in>;
 	};
 };
 
@@ -205,13 +207,15 @@
 		power-supply = <&reg_lcd_power>;
 	};
 
-	panel_rgb: panel-rgb {
-		compatible = "panel-dpi";
+	panel_lvds: panel-lvds {
+		compatible = "panel-lvds";
 		power-supply = <&reg_lcd_avdd>;
 		enable-gpios = <&pio 3 21 GPIO_ACTIVE_HIGH>; /* PD21 (ligne reset/enable dalle) */
 		backlight = <&backlight>;
 		width-mm = <154>;
 		height-mm = <86>;
+		/* NON prouve : la plupart des dalles 1024x600 LVDS 7" sont en vesa-24 (ou jeida-18). */
+		data-mapping = "vesa-24";
 
 		/* Timings 1024x600 7" de reference ; a affiner si l'image est decalee/instable. */
 		panel-timing {
@@ -231,8 +235,8 @@
 		};
 
 		port {
-			panel_rgb_in: endpoint {
-				remote-endpoint = <&tcon_lcd0_out_rgb>;
+			panel_lvds_in: endpoint {
+				remote-endpoint = <&tcon_lcd0_out_lvds>;
 			};
 		};
 	};
@@ -325,7 +329,7 @@
 };
 
 &tcon_lcd0 {
-	pinctrl-0 = <&lcd0_rgb888_de_pins>;
+	pinctrl-0 = <&lcd0_lvds_pins>;
 	pinctrl-names = "default";
 	status = "okay";
 };
@@ -346,16 +350,13 @@
 
 &pio {
 	/*
-	 * RGB888 en mode DE : 24 bits de donnees (PB2-PB7 + PD0-PD17), CLK=PD18, DE=PD19.
-	 * Pas de HSYNC/VSYNC cables -> PD20 (avdd), PD21 (reset), PD22 (pwm) restent libres, et
-	 * PE0/PE1 restent a l'i2c1 (tactile). C'est la seule variante RGB compatible du cablage.
+	 * LVDS simple-link : 4 paires de donnees + 1 paire d'horloge sur PD0-PD9 (fonction lvds0).
+	 * PD10-PD19, PB2-PB7 restent libres ; PD20/PD21/PD22 et PE0/PE1 (tactile) inchanges.
 	 */
-	lcd0_rgb888_de_pins: lcd0-rgb888-de-pins {
-		pins = "PB2", "PB3", "PB4", "PB5", "PB6", "PB7",
-		       "PD0", "PD1", "PD2", "PD3", "PD4", "PD5", "PD6", "PD7",
-		       "PD8", "PD9", "PD10", "PD11", "PD12", "PD13", "PD14", "PD15",
-		       "PD16", "PD17", "PD18", "PD19";
-		function = "lcd0";
+	lcd0_lvds_pins: lcd0-lvds-pins {
+		pins = "PD0", "PD1", "PD2", "PD3", "PD4",
+		       "PD5", "PD6", "PD7", "PD8", "PD9";
+		function = "lvds0";
 	};
 
 	/* WP#/HOLD# stay high outside quad transfers. */
