@@ -402,11 +402,23 @@
 	pinctrl-names = "default";
 	status = "okay";
 
-	touchscreen@3b {
-		compatible = "livi,he0801a068-ts";
-		reg = <0x3b>;
-		interrupts-extended = <&pio 4 10 IRQ_TYPE_EDGE_FALLING>; /* PE10 */
-		reset-gpios = <&pio 4 11 GPIO_ACTIVE_LOW>; /* PE11 */
+	/*
+	 * Tactile CAPACITIF I2C (preuve physique : nappe 6 broches GND/INT/RST/VDD/SDA/SCL,
+	 * controleur sur la nappe) = tres probablement un Goodix GT911. Le pilote goodix
+	 * auto-detecte l'adresse (0x5d/0x14). ATTENTION : le bus (i2c1) et les GPIO INT (PE10)
+	 * et RESET (PE11) sont repris du mapping LIVI de reference, NON prouves pour notre carte.
+	 */
+	touchscreen@5d {
+		compatible = "goodix,gt911";
+		reg = <0x5d>;
+		interrupt-parent = <&pio>;
+		interrupts = <4 10 IRQ_TYPE_EDGE_FALLING>; /* PE10 (INT) */
+		irq-gpios = <&pio 4 10 GPIO_ACTIVE_HIGH>;   /* PE10 */
+		reset-gpios = <&pio 4 11 GPIO_ACTIVE_HIGH>; /* PE11 (RST) */
+		AVDD28-supply = <&reg_vcc_3v3>;
+		VDDIO-supply = <&reg_vcc_3v3>;
+		touchscreen-size-x = <1024>;
+		touchscreen-size-y = <600>;
 	};
 };
 
