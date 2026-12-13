@@ -33,15 +33,6 @@
 		vin-supply = <&reg_vcc>;
 	};
 
-	reg_lcd_avdd: lcd-avdd {
-		compatible = "regulator-fixed";
-		regulator-name = "lcd-avdd";
-		gpio = <&pio 3 20 GPIO_ACTIVE_HIGH>; /* PD20 */
-		enable-active-high;
-		startup-delay-us = <30000>;
-		vin-supply = <&reg_lcd_power>;
-	};
-
 	/* AIC8800 reset. Found by pulsing free pins. Melis never drives it, a pull-up holds it high. */
 	wlan_pwrseq: wlan-pwrseq {
 		compatible = "mmc-pwrseq-simple";
@@ -174,8 +165,11 @@
 };
 
 /*
- * CANDIDAT 1024x600 RGB888 parallele (mode DE). Interface physique NON prouvee : voir
- * RECHERCHE/kernel-rebuild/ANALYSE-MATERIEL.md. La chaine DSI d'origine (452x1280) est desactivee.
+ * CANDIDAT 1024x600 RGB666 (RGB18) parallele, mode HV sync+DE. Aligne sur l'appareil FRERE
+ * entierement source HZ-B500 (meme F133/D1s, meme dalle 1024x600) : lcd_if=0, RGB18+dither,
+ * PD0-PD21=lcd0, alim PG15, PWM7, 58 MHz. Voir Gamadril/hz-b500-linux (sys_config.fex, hz-b500-lcd.c).
+ * NON prouve sur NOTRE carte XFH-2024-02-26, mais le tactile (i2c1/0x5D/PE10/PE11) et PG15 coincident.
+ * La chaine DSI d'origine (452x1280) reste desactivee.
  */
 &dphy {
 	status = "disabled";
@@ -199,7 +193,7 @@
 / {
 	backlight: backlight {
 		compatible = "pwm-backlight";
-		pwms = <&pwm 7 50000 0>; /* PD22, 20 kHz */
+		pwms = <&pwm 7 20000 0>; /* PD22, 50 kHz (comme le frere HZ-B500) */
 		brightness-levels = <0 16 32 64 96 128 160 192 224 255>;
 		default-brightness-level = <8>;
 		power-supply = <&reg_lcd_power>;
@@ -207,23 +201,23 @@
 
 	panel_rgb: panel-rgb {
 		compatible = "panel-dpi";
-		power-supply = <&reg_lcd_avdd>;
-		enable-gpios = <&pio 3 21 GPIO_ACTIVE_HIGH>; /* PD21 (ligne reset/enable dalle) */
+		power-supply = <&reg_lcd_power>; /* PG15, comme le frere HZ-B500 */
 		backlight = <&backlight>;
 		width-mm = <154>;
 		height-mm = <86>;
 
-		/* Timings 1024x600 7" de reference ; a affiner si l'image est decalee/instable. */
+		/* Timings issus du sys_config.fex du frere HZ-B500 (lcd_dclk=58, ht=1400/hbp=160,
+		 * vt=650/vbp=23, hspw=vspw=0). sync-len force a 1 (mainline refuse 0), porches ajustes. */
 		panel-timing {
-			clock-frequency = <51200000>;
+			clock-frequency = <58000000>;
 			hactive = <1024>;
-			hfront-porch = <160>;
-			hsync-len = <20>;
-			hback-porch = <140>;
+			hfront-porch = <215>;
+			hsync-len = <1>;
+			hback-porch = <160>;
 			vactive = <600>;
-			vfront-porch = <12>;
-			vsync-len = <3>;
-			vback-porch = <20>;
+			vfront-porch = <26>;
+			vsync-len = <1>;
+			vback-porch = <23>;
 			hsync-active = <0>;
 			vsync-active = <0>;
 			de-active = <1>;
@@ -325,7 +319,7 @@
 };
 
 &tcon_lcd0 {
-	pinctrl-0 = <&lcd0_rgb888_de_pins>;
+	pinctrl-0 = <&lcd0_rgb666_pins>;
 	pinctrl-names = "default";
 	status = "okay";
 };
@@ -346,15 +340,15 @@
 
 &pio {
 	/*
-	 * RGB888 en mode DE : 24 bits de donnees (PB2-PB7 + PD0-PD17), CLK=PD18, DE=PD19.
-	 * Pas de HSYNC/VSYNC cables -> PD20 (avdd), PD21 (reset), PD22 (pwm) restent libres, et
-	 * PE0/PE1 restent a l'i2c1 (tactile). C'est la seule variante RGB compatible du cablage.
+	 * RGB666 (18-bit) comme le frere HZ-B500 : 18 donnees sur PD0-PD17 (MSB de chaque couleur),
+	 * CLK=PD18, DE=PD19, HSYNC=PD20, VSYNC=PD21. PD22=PWM7, PE0/PE1=i2c1 (tactile) inchanges.
+	 * Les 6 LSB (sur PB2-PB7) ne sont pas cables sur une dalle 18-bit, donc PB2-PB7 restent libres.
 	 */
-	lcd0_rgb888_de_pins: lcd0-rgb888-de-pins {
-		pins = "PB2", "PB3", "PB4", "PB5", "PB6", "PB7",
-		       "PD0", "PD1", "PD2", "PD3", "PD4", "PD5", "PD6", "PD7",
-		       "PD8", "PD9", "PD10", "PD11", "PD12", "PD13", "PD14", "PD15",
-		       "PD16", "PD17", "PD18", "PD19";
+	lcd0_rgb666_pins: lcd0-rgb666-pins {
+		pins = "PD0", "PD1", "PD2", "PD3", "PD4", "PD5",
+		       "PD6", "PD7", "PD8", "PD9", "PD10", "PD11",
+		       "PD12", "PD13", "PD14", "PD15", "PD16", "PD17",
+		       "PD18", "PD19", "PD20", "PD21";
 		function = "lcd0";
 	};
 
