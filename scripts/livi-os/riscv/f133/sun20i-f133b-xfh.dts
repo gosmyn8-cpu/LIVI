@@ -173,25 +173,68 @@
 	status = "okay";
 };
 
+/*
+ * CANDIDAT 1024x600 RGB888 parallele (mode DE). Interface physique NON prouvee : voir
+ * RECHERCHE/kernel-rebuild/ANALYSE-MATERIEL.md. La chaine DSI d'origine (452x1280) est desactivee.
+ */
 &dphy {
-	status = "okay";
+	status = "disabled";
 };
 
 &dsi {
-	pinctrl-0 = <&dsi_4lane_pins>;
-	pinctrl-names = "default";
-	vcc-dsi-supply = <&reg_vcc_3v3>;
+	status = "disabled";
+};
+
+/* Ajoute une sortie RGB a cote de l'endpoint DSI du TCON LCD0. */
+&tcon_lcd0_out {
 	#address-cells = <1>;
 	#size-cells = <0>;
-	status = "okay";
 
-	panel@0 {
-		compatible = "livi,he0801a068";
+	tcon_lcd0_out_rgb: endpoint@0 {
 		reg = <0>;
+		remote-endpoint = <&panel_rgb_in>;
+	};
+};
+
+/ {
+	backlight: backlight {
+		compatible = "pwm-backlight";
+		pwms = <&pwm 7 50000 0>; /* PD22, 20 kHz */
+		brightness-levels = <0 16 32 64 96 128 160 192 224 255>;
+		default-brightness-level = <8>;
+		power-supply = <&reg_lcd_power>;
+	};
+
+	panel_rgb: panel-rgb {
+		compatible = "panel-dpi";
 		power-supply = <&reg_lcd_avdd>;
-		reset-gpios = <&pio 3 21 GPIO_ACTIVE_LOW>; /* PD21 */
-		/* PD22 is pwm7. 20 kHz, the LED driver dims it without an audible whine. */
-		pwms = <&pwm 7 50000 0>;
+		enable-gpios = <&pio 3 21 GPIO_ACTIVE_HIGH>; /* PD21 (ligne reset/enable dalle) */
+		backlight = <&backlight>;
+		width-mm = <154>;
+		height-mm = <86>;
+
+		/* Timings 1024x600 7" de reference ; a affiner si l'image est decalee/instable. */
+		panel-timing {
+			clock-frequency = <51200000>;
+			hactive = <1024>;
+			hfront-porch = <160>;
+			hsync-len = <20>;
+			hback-porch = <140>;
+			vactive = <600>;
+			vfront-porch = <12>;
+			vsync-len = <3>;
+			vback-porch = <20>;
+			hsync-active = <0>;
+			vsync-active = <0>;
+			de-active = <1>;
+			pixelclk-active = <1>;
+		};
+
+		port {
+			panel_rgb_in: endpoint {
+				remote-endpoint = <&tcon_lcd0_out_rgb>;
+			};
+		};
 	};
 };
 
@@ -282,6 +325,8 @@
 };
 
 &tcon_lcd0 {
+	pinctrl-0 = <&lcd0_rgb888_de_pins>;
+	pinctrl-names = "default";
 	status = "okay";
 };
 
@@ -300,6 +345,19 @@
 };
 
 &pio {
+	/*
+	 * RGB888 en mode DE : 24 bits de donnees (PB2-PB7 + PD0-PD17), CLK=PD18, DE=PD19.
+	 * Pas de HSYNC/VSYNC cables -> PD20 (avdd), PD21 (reset), PD22 (pwm) restent libres, et
+	 * PE0/PE1 restent a l'i2c1 (tactile). C'est la seule variante RGB compatible du cablage.
+	 */
+	lcd0_rgb888_de_pins: lcd0-rgb888-de-pins {
+		pins = "PB2", "PB3", "PB4", "PB5", "PB6", "PB7",
+		       "PD0", "PD1", "PD2", "PD3", "PD4", "PD5", "PD6", "PD7",
+		       "PD8", "PD9", "PD10", "PD11", "PD12", "PD13", "PD14", "PD15",
+		       "PD16", "PD17", "PD18", "PD19";
+		function = "lcd0";
+	};
+
 	/* WP#/HOLD# stay high outside quad transfers. */
 	spi0_wp_hold_pins: spi0-wp-hold-pins {
 		pins = "PC6", "PC7";
